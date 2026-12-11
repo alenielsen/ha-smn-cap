@@ -34,6 +34,16 @@ class TestParser(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exceeds 200"):
             parser.rss_links(feed)
 
+    def test_empty_feed_has_no_items(self):
+        empty = b'<?xml version="1.0"?><?xml-stylesheet type="text/xsl" href="https://ssl.smn.gob.ar/CAP/estilo_ar.xsl"?><rss version="2.0"><channel><title>Ultimos Avisos</title></channel></rss>'
+        self.assertEqual(parser.rss_links(empty), [])
+        self.assertEqual(parser.rss_item_count(empty), 0)
+
+    def test_unsupported_links_still_counted(self):
+        feed = b'<rss><channel><item><link>https://ssl.smn.gob.ar/CAP/ver.php?id=1</link></item></channel></rss>'
+        self.assertEqual(parser.rss_links(feed), [])
+        self.assertEqual(parser.rss_item_count(feed), 1)
+
     def test_polygon_in_and_out(self):
         at = datetime(2026, 10, 23, 15, tzinfo=timezone.utc)
         self.assertEqual(len(parser.parse_cap(CAP, -38.6, -58.75, "", at)), 1)

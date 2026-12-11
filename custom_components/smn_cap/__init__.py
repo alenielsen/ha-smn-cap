@@ -10,7 +10,7 @@ from aiohttp import ClientError, ClientTimeout, ClientResponseError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from .const import DOMAIN, FEED_URL, UPDATE_INTERVAL, MAX_BYTES
-from .parser import rss_links, parse_cap, combine_alerts, xml, tag
+from .parser import rss_links, rss_item_count, parse_cap, combine_alerts, xml, tag
 
 _STALE_CAP_RE = re.compile(r'/CAP_(\d{14})_')
 
@@ -59,14 +59,16 @@ class SharedCAPFeed:
                 raise UpdateFailed("CAP upstream rate limit; retry pending")
             try:
                 try:
-                    links = rss_links(await self._fetch(FEED_URL))
+                    index = await self._fetch(FEED_URL)
+                    links = rss_links(index)
+                    item_count = rss_item_count(index)
                 except ParseError as err:
                     raise UpdateFailed("Malformed XML in CAP index") from err
-                if not links:
+                if not links and item_count:
+                    # Items present but none usable: the feed format changed.
                     raise UpdateFailed("CAP index contains no supported links")
+                # An empty feed ("Sin Avisos") or only expired archives means no current alerts.
                 links = [link for link in links if not is_historical_link(link, now)]
-                if not links:
-                    raise UpdateFailed("CAP index contains only historical documents")
                 if len(links) > 200:
                     raise UpdateFailed("CAP index exceeds safe document limit")
                 self.documents = {url: val for url, val in self.documents.items() if url in links}

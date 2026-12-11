@@ -45,6 +45,11 @@ def rss_links(payload):
             raise ValueError("Feed exceeds 200 supported document links")
     return result
 
+def rss_item_count(payload):
+    """Number of item/entry elements; 0 means the SMN has no warnings published."""
+    root = xml(payload)
+    return sum(1 for item in root.iter() if tag(item) in ("item", "entry"))
+
 def in_polygon(lat, lon, polygon):
     try:
         points = [tuple(map(float, pair.split(","))) for pair in polygon.split()]
